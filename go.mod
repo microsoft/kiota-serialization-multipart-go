@@ -4,7 +4,7 @@ go 1.26.0
 
 require (
 	github.com/google/uuid v1.6.0
-	github.com/microsoft/kiota-abstractions-go v1.12.2
+	github.com/microsoft/kiota-abstractions-go v1.12.3
 	github.com/microsoft/kiota-serialization-json-go v1.1.6
 	github.com/stretchr/testify v1.12.1
 )
