@@ -932,3 +932,20 @@ func TestWriteObjectValueAdditionalValuesToMerge(t *testing.T) {
 		assert.NoError(t, err)
 	})
 }
+
+func TestGetSerializedContentReturnsDefensiveCopy(t *testing.T) {
+	serializer := NewMultipartSerializationWriter()
+	defer serializer.Close()
+
+	assert.NoError(t, serializer.WriteByteArrayValue("", []byte("hello")))
+
+	first, err := serializer.GetSerializedContent()
+	assert.NoError(t, err)
+	assert.Equal(t, []byte("hello"), first)
+
+	first[0] = 'X'
+
+	second, err := serializer.GetSerializedContent()
+	assert.NoError(t, err)
+	assert.Equal(t, []byte("hello"), second)
+}
