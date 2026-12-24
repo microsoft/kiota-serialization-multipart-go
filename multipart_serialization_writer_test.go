@@ -859,3 +859,39 @@ func TestScalarWriteMethodsWithNonNilValuesReturnUnsupportedError(t *testing.T) 
 	uuidVal := uuid.New()
 	assert.EqualError(t, serializer.WriteUUIDValue("k", &uuidVal), "serialization of UUID value is not supported with MultipartSerializationWriter")
 }
+
+func TestWriteStringValueControlAndUnicodeWhitespaceValidation(t *testing.T) {
+	t.Run("rejects control characters in header key", func(t *testing.T) {
+		serializer := NewMultipartSerializationWriter()
+		defer serializer.Close()
+
+		val := "text/plain"
+		for _, key := range []string{"Content\vType", "Content\fType", "\x07X-Header", "X-Header\x7f"} {
+			err := serializer.WriteStringValue(key, &val)
+			assert.EqualError(t, err, "header key cannot contain control characters")
+		}
+	})
+
+	t.Run("rejects unicode whitespace in header key", func(t *testing.T) {
+		serializer := NewMultipartSerializationWriter()
+		defer serializer.Close()
+
+		val := "text/plain"
+		err := serializer.WriteStringValue("Content\u00a0Type", &val)
+		assert.EqualError(t, err, "header key cannot contain whitespace")
+	})
+
+	t.Run("rejects control characters in named header value while allowing horizontal tab", func(t *testing.T) {
+		serializer := NewMultipartSerializationWriter()
+		defer serializer.Close()
+
+		for _, val := range []string{"text/plain\v", "text/plain\x07", "text/plain\x7f"} {
+			v := val
+			err := serializer.WriteStringValue("Content-Type", &v)
+			assert.EqualError(t, err, "header value cannot contain control characters")
+		}
+
+		tabVal := "text/plain;\tcharset=utf-8"
+		assert.NoError(t, serializer.WriteStringValue("Content-Type", &tabVal))
+	})
+}
