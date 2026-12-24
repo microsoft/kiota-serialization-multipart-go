@@ -429,7 +429,9 @@ func (w *MultipartSerializationWriter) GetSerializedContent() ([]byte, error) {
 	if w.writer == nil {
 		return make([]byte, 0), nil
 	}
-	return w.writer, nil
+	result := make([]byte, len(w.writer))
+	copy(result, w.writer)
+	return result, nil
 }
 
 // WriteAnyValue an unknown value as a parameter.
