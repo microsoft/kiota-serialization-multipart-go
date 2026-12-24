@@ -895,3 +895,40 @@ func TestWriteStringValueControlAndUnicodeWhitespaceValidation(t *testing.T) {
 		assert.NoError(t, serializer.WriteStringValue("Content-Type", &tabVal))
 	})
 }
+
+func TestWriteObjectValueAdditionalValuesToMerge(t *testing.T) {
+	t.Run("returns error when additionalValuesToMerge contains non-nil item", func(t *testing.T) {
+		serializer := NewMultipartSerializationWriter()
+		defer serializer.Close()
+
+		body := abstractions.NewMultipartBody()
+		body.SetRequestAdapter(&internal.MockRequestAdapter{
+			SerializationWriterFactory: jsonser.NewJsonSerializationWriterFactory(),
+		})
+		assert.NoError(t, body.AddOrReplacePart("field", "text/plain", "content"))
+
+		err := serializer.WriteObjectValue("body", body, internal.NewTestEntity())
+		assert.EqualError(t, err, "merging additional values is not supported with MultipartSerializationWriter")
+
+		content, contentErr := serializer.GetSerializedContent()
+		assert.NoError(t, contentErr)
+		assert.Empty(t, content)
+	})
+
+	t.Run("returns error when item is nil and additionalValuesToMerge has non-nil item", func(t *testing.T) {
+		serializer := NewMultipartSerializationWriter()
+		defer serializer.Close()
+
+		err := serializer.WriteObjectValue("body", nil, internal.NewTestEntity())
+		assert.EqualError(t, err, "merging additional values is not supported with MultipartSerializationWriter")
+	})
+
+	t.Run("ignores nil and typed-nil additionalValuesToMerge", func(t *testing.T) {
+		serializer := NewMultipartSerializationWriter()
+		defer serializer.Close()
+
+		var typedNil *internal.TestEntity
+		err := serializer.WriteObjectValue("body", nil, nil, typedNil)
+		assert.NoError(t, err)
+	})
+}
