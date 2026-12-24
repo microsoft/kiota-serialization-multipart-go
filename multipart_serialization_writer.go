@@ -240,6 +240,11 @@ func (w *MultipartSerializationWriter) WriteObjectValue(key string, item absser.
 	if w == nil {
 		return errors.New("writer cannot be nil")
 	}
+	for _, additionalValue := range additionalValuesToMerge {
+		if !isNil(additionalValue) {
+			return errors.New("merging additional values is not supported with MultipartSerializationWriter")
+		}
+	}
 	if item != nil && !isNil(item) {
 		body, ok := item.(abstractions.MultipartBody)
 		if !ok {
