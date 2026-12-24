@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"strings"
 	"time"
+	"unicode"
 
 	abstractions "github.com/microsoft/kiota-abstractions-go"
 
@@ -42,12 +43,17 @@ func (w *MultipartSerializationWriter) WriteStringValue(key string, value *strin
 	if strings.Contains(key, "\x00") {
 		return errors.New("header key cannot contain null characters")
 	}
+	if strings.IndexFunc(key, func(r rune) bool {
+		return unicode.IsControl(r) && r != '\t'
+	}) != -1 {
+		return errors.New("header key cannot contain control characters")
+	}
 	trimmedKey := strings.TrimSpace(key)
 	if trimmedKey != "" {
 		if strings.Contains(trimmedKey, ":") {
 			return errors.New("header key cannot contain colon characters")
 		}
-		if strings.ContainsAny(trimmedKey, " \t") {
+		if strings.IndexFunc(trimmedKey, unicode.IsSpace) != -1 {
 			return errors.New("header key cannot contain whitespace")
 		}
 		if strings.ContainsAny(*value, "\r\n") {
@@ -55,6 +61,11 @@ func (w *MultipartSerializationWriter) WriteStringValue(key string, value *strin
 		}
 		if strings.Contains(*value, "\x00") {
 			return errors.New("header value cannot contain null characters")
+		}
+		if strings.IndexFunc(*value, func(r rune) bool {
+			return unicode.IsControl(r) && r != '\t'
+		}) != -1 {
+			return errors.New("header value cannot contain control characters")
 		}
 		if err := w.WriteByteArrayValue("", []byte(trimmedKey)); err != nil {
 			return err
@@ -228,6 +239,11 @@ func isNil(i any) bool {
 func (w *MultipartSerializationWriter) WriteObjectValue(key string, item absser.Parsable, additionalValuesToMerge ...absser.Parsable) error {
 	if w == nil {
 		return errors.New("writer cannot be nil")
+	}
+	for _, additionalValue := range additionalValuesToMerge {
+		if !isNil(additionalValue) {
+			return errors.New("merging additional values is not supported with MultipartSerializationWriter")
+		}
 	}
 	if item != nil && !isNil(item) {
 		body, ok := item.(abstractions.MultipartBody)
@@ -413,7 +429,9 @@ func (w *MultipartSerializationWriter) GetSerializedContent() ([]byte, error) {
 	if w.writer == nil {
 		return make([]byte, 0), nil
 	}
-	return w.writer, nil
+	result := make([]byte, len(w.writer))
+	copy(result, w.writer)
+	return result, nil
 }
 
 // WriteAnyValue an unknown value as a parameter.

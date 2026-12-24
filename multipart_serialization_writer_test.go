@@ -859,3 +859,93 @@ func TestScalarWriteMethodsWithNonNilValuesReturnUnsupportedError(t *testing.T) 
 	uuidVal := uuid.New()
 	assert.EqualError(t, serializer.WriteUUIDValue("k", &uuidVal), "serialization of UUID value is not supported with MultipartSerializationWriter")
 }
+
+func TestWriteStringValueControlAndUnicodeWhitespaceValidation(t *testing.T) {
+	t.Run("rejects control characters in header key", func(t *testing.T) {
+		serializer := NewMultipartSerializationWriter()
+		defer serializer.Close()
+
+		val := "text/plain"
+		for _, key := range []string{"Content\vType", "Content\fType", "\x07X-Header", "X-Header\x7f"} {
+			err := serializer.WriteStringValue(key, &val)
+			assert.EqualError(t, err, "header key cannot contain control characters")
+		}
+	})
+
+	t.Run("rejects unicode whitespace in header key", func(t *testing.T) {
+		serializer := NewMultipartSerializationWriter()
+		defer serializer.Close()
+
+		val := "text/plain"
+		err := serializer.WriteStringValue("Content\u00a0Type", &val)
+		assert.EqualError(t, err, "header key cannot contain whitespace")
+	})
+
+	t.Run("rejects control characters in named header value while allowing horizontal tab", func(t *testing.T) {
+		serializer := NewMultipartSerializationWriter()
+		defer serializer.Close()
+
+		for _, val := range []string{"text/plain\v", "text/plain\x07", "text/plain\x7f"} {
+			v := val
+			err := serializer.WriteStringValue("Content-Type", &v)
+			assert.EqualError(t, err, "header value cannot contain control characters")
+		}
+
+		tabVal := "text/plain;\tcharset=utf-8"
+		assert.NoError(t, serializer.WriteStringValue("Content-Type", &tabVal))
+	})
+}
+
+func TestWriteObjectValueAdditionalValuesToMerge(t *testing.T) {
+	t.Run("returns error when additionalValuesToMerge contains non-nil item", func(t *testing.T) {
+		serializer := NewMultipartSerializationWriter()
+		defer serializer.Close()
+
+		body := abstractions.NewMultipartBody()
+		body.SetRequestAdapter(&internal.MockRequestAdapter{
+			SerializationWriterFactory: jsonser.NewJsonSerializationWriterFactory(),
+		})
+		assert.NoError(t, body.AddOrReplacePart("field", "text/plain", "content"))
+
+		err := serializer.WriteObjectValue("body", body, internal.NewTestEntity())
+		assert.EqualError(t, err, "merging additional values is not supported with MultipartSerializationWriter")
+
+		content, contentErr := serializer.GetSerializedContent()
+		assert.NoError(t, contentErr)
+		assert.Empty(t, content)
+	})
+
+	t.Run("returns error when item is nil and additionalValuesToMerge has non-nil item", func(t *testing.T) {
+		serializer := NewMultipartSerializationWriter()
+		defer serializer.Close()
+
+		err := serializer.WriteObjectValue("body", nil, internal.NewTestEntity())
+		assert.EqualError(t, err, "merging additional values is not supported with MultipartSerializationWriter")
+	})
+
+	t.Run("ignores nil and typed-nil additionalValuesToMerge", func(t *testing.T) {
+		serializer := NewMultipartSerializationWriter()
+		defer serializer.Close()
+
+		var typedNil *internal.TestEntity
+		err := serializer.WriteObjectValue("body", nil, nil, typedNil)
+		assert.NoError(t, err)
+	})
+}
+
+func TestGetSerializedContentReturnsDefensiveCopy(t *testing.T) {
+	serializer := NewMultipartSerializationWriter()
+	defer serializer.Close()
+
+	assert.NoError(t, serializer.WriteByteArrayValue("", []byte("hello")))
+
+	first, err := serializer.GetSerializedContent()
+	assert.NoError(t, err)
+	assert.Equal(t, []byte("hello"), first)
+
+	first[0] = 'X'
+
+	second, err := serializer.GetSerializedContent()
+	assert.NoError(t, err)
+	assert.Equal(t, []byte("hello"), second)
+}
