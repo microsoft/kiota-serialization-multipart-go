@@ -62,6 +62,11 @@ func (w *MultipartSerializationWriter) WriteStringValue(key string, value *strin
 		if strings.Contains(*value, "\x00") {
 			return errors.New("header value cannot contain null characters")
 		}
+		if strings.IndexFunc(*value, func(r rune) bool {
+			return unicode.IsControl(r) && r != '\t'
+		}) != -1 {
+			return errors.New("header value cannot contain control characters")
+		}
 		if err := w.WriteByteArrayValue("", []byte(trimmedKey)); err != nil {
 			return err
 		}
