@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"strings"
 	"time"
+	"unicode"
 
 	abstractions "github.com/microsoft/kiota-abstractions-go"
 
@@ -42,12 +43,17 @@ func (w *MultipartSerializationWriter) WriteStringValue(key string, value *strin
 	if strings.Contains(key, "\x00") {
 		return errors.New("header key cannot contain null characters")
 	}
+	if strings.IndexFunc(key, func(r rune) bool {
+		return unicode.IsControl(r) && r != '\t'
+	}) != -1 {
+		return errors.New("header key cannot contain control characters")
+	}
 	trimmedKey := strings.TrimSpace(key)
 	if trimmedKey != "" {
 		if strings.Contains(trimmedKey, ":") {
 			return errors.New("header key cannot contain colon characters")
 		}
-		if strings.ContainsAny(trimmedKey, " \t") {
+		if strings.IndexFunc(trimmedKey, unicode.IsSpace) != -1 {
 			return errors.New("header key cannot contain whitespace")
 		}
 		if strings.ContainsAny(*value, "\r\n") {
