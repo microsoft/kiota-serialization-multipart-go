@@ -238,8 +238,10 @@ func (w *MultipartSerializationWriter) WriteObjectValue(key string, item absser.
 			return errors.New("multipart body boundary cannot be empty")
 		}
 		abstractions.InvokeParsableAction(w.GetOnBeforeSerialization(), item)
+		prevLen := len(w.writer)
 		err := abstractions.InvokeParsableWriter(w.GetOnStartObjectSerialization(), item, w)
 		if err != nil {
+			w.writer = w.writer[:prevLen]
 			return err
 		}
 		err = item.Serialize(w)
