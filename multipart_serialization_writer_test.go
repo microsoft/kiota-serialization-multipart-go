@@ -880,3 +880,20 @@ func TestWriteObjectValueRollsBackOnStartHookError(t *testing.T) {
 	assert.NoError(t, contentErr)
 	assert.Empty(t, content)
 }
+
+func TestWriteObjectValueRollsBackOnMidBodySerializeError(t *testing.T) {
+	serializer := NewMultipartSerializationWriter()
+	defer serializer.Close()
+
+	body := abstractions.NewMultipartBody()
+	// First part writes successfully, second part fails because RequestAdapter is nil.
+	assert.NoError(t, body.AddOrReplacePart("first", "text/plain", "hello"))
+	assert.NoError(t, body.AddOrReplacePart("second", "application/json", internal.NewTestEntity()))
+
+	err := serializer.WriteObjectValue("body", body)
+	assert.Error(t, err)
+
+	content, contentErr := serializer.GetSerializedContent()
+	assert.NoError(t, contentErr)
+	assert.Empty(t, content)
+}
