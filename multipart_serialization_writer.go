@@ -225,6 +225,12 @@ func isNil(i any) bool {
 	return false
 }
 
+func (w *MultipartSerializationWriter) rollback(prevLen int) {
+	if prevLen <= len(w.writer) {
+		w.writer = w.writer[:prevLen]
+	}
+}
+
 func (w *MultipartSerializationWriter) WriteObjectValue(key string, item absser.Parsable, additionalValuesToMerge ...absser.Parsable) error {
 	if w == nil {
 		return errors.New("writer cannot be nil")
@@ -241,12 +247,12 @@ func (w *MultipartSerializationWriter) WriteObjectValue(key string, item absser.
 		prevLen := len(w.writer)
 		err := abstractions.InvokeParsableWriter(w.GetOnStartObjectSerialization(), item, w)
 		if err != nil {
-			w.writer = w.writer[:prevLen]
+			w.rollback(prevLen)
 			return err
 		}
 		err = item.Serialize(w)
 		if err != nil {
-			w.writer = w.writer[:prevLen]
+			w.rollback(prevLen)
 			return err
 		}
 		abstractions.InvokeParsableAction(w.GetOnAfterObjectSerialization(), item)
