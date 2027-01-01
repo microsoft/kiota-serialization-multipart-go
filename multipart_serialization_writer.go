@@ -246,6 +246,7 @@ func (w *MultipartSerializationWriter) WriteObjectValue(key string, item absser.
 		}
 		err = item.Serialize(w)
 		if err != nil {
+			w.writer = w.writer[:prevLen]
 			return err
 		}
 		abstractions.InvokeParsableAction(w.GetOnAfterObjectSerialization(), item)
