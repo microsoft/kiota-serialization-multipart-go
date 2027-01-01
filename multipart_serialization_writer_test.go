@@ -915,3 +915,24 @@ func TestWriteObjectValueRollbackPreservesExistingBuffer(t *testing.T) {
 	assert.NoError(t, contentErr)
 	assert.Equal(t, []byte("existing-prefix-"), content)
 }
+
+func TestWriteAnyValueIgnoresTypedNilValues(t *testing.T) {
+	serializer := NewMultipartSerializationWriter()
+	defer serializer.Close()
+
+	var nilStr *string
+	var nilInt *int32
+	var nilSlice []byte
+	var nilMap map[string]interface{}
+	var nilParsable *internal.TestEntity
+
+	assert.NoError(t, serializer.WriteAnyValue("str", nilStr))
+	assert.NoError(t, serializer.WriteAnyValue("int", nilInt))
+	assert.NoError(t, serializer.WriteAnyValue("slice", nilSlice))
+	assert.NoError(t, serializer.WriteAnyValue("map", nilMap))
+	assert.NoError(t, serializer.WriteAnyValue("parsable", nilParsable))
+
+	content, err := serializer.GetSerializedContent()
+	assert.NoError(t, err)
+	assert.Empty(t, content)
+}
