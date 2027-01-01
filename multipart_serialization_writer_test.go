@@ -859,3 +859,24 @@ func TestScalarWriteMethodsWithNonNilValuesReturnUnsupportedError(t *testing.T) 
 	uuidVal := uuid.New()
 	assert.EqualError(t, serializer.WriteUUIDValue("k", &uuidVal), "serialization of UUID value is not supported with MultipartSerializationWriter")
 }
+
+func TestWriteObjectValueRollsBackOnStartHookError(t *testing.T) {
+	serializer := NewMultipartSerializationWriter()
+	defer serializer.Close()
+
+	body := abstractions.NewMultipartBody()
+	assert.NoError(t, body.AddOrReplacePart("field", "text/plain", "hello"))
+
+	expectedErr := errors.New("start hook failed")
+	assert.NoError(t, serializer.SetOnStartObjectSerialization(func(_ absser.Parsable, writer absser.SerializationWriter) error {
+		assert.NoError(t, writer.WriteByteArrayValue("", []byte("partial-start-bytes")))
+		return expectedErr
+	}))
+
+	err := serializer.WriteObjectValue("body", body)
+	assert.ErrorIs(t, err, expectedErr)
+
+	content, contentErr := serializer.GetSerializedContent()
+	assert.NoError(t, contentErr)
+	assert.Empty(t, content)
+}
