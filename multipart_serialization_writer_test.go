@@ -936,3 +936,17 @@ func TestWriteAnyValueIgnoresTypedNilValues(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Empty(t, content)
 }
+
+func TestWriteAnyValueRejectsNonNilValuesAfterTypedNilCheck(t *testing.T) {
+	serializer := NewMultipartSerializationWriter()
+	defer serializer.Close()
+
+	strVal := "hello"
+	assert.EqualError(t, serializer.WriteAnyValue("str", &strVal), "serialization of any value is not supported with MultipartSerializationWriter")
+	assert.EqualError(t, serializer.WriteAnyValue("slice", []byte("hi")), "serialization of any value is not supported with MultipartSerializationWriter")
+	assert.EqualError(t, serializer.WriteAnyValue("struct", struct{ Name string }{Name: "a"}), "serialization of any value is not supported with MultipartSerializationWriter")
+
+	content, err := serializer.GetSerializedContent()
+	assert.NoError(t, err)
+	assert.Empty(t, content)
+}
