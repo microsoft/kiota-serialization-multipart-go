@@ -225,6 +225,12 @@ func isNil(i any) bool {
 	return false
 }
 
+func (w *MultipartSerializationWriter) rollback(prevLen int) {
+	if prevLen <= len(w.writer) {
+		w.writer = w.writer[:prevLen]
+	}
+}
+
 func (w *MultipartSerializationWriter) WriteObjectValue(key string, item absser.Parsable, additionalValuesToMerge ...absser.Parsable) error {
 	if w == nil {
 		return errors.New("writer cannot be nil")
@@ -238,12 +244,15 @@ func (w *MultipartSerializationWriter) WriteObjectValue(key string, item absser.
 			return errors.New("multipart body boundary cannot be empty")
 		}
 		abstractions.InvokeParsableAction(w.GetOnBeforeSerialization(), item)
+		prevLen := len(w.writer)
 		err := abstractions.InvokeParsableWriter(w.GetOnStartObjectSerialization(), item, w)
 		if err != nil {
+			w.rollback(prevLen)
 			return err
 		}
 		err = item.Serialize(w)
 		if err != nil {
+			w.rollback(prevLen)
 			return err
 		}
 		abstractions.InvokeParsableAction(w.GetOnAfterObjectSerialization(), item)
@@ -421,7 +430,7 @@ func (w *MultipartSerializationWriter) WriteAnyValue(key string, value interface
 	if w == nil {
 		return errors.New("writer cannot be nil")
 	}
-	if value == nil {
+	if isNil(value) {
 		return nil
 	}
 	return errors.New("serialization of any value is not supported with MultipartSerializationWriter")
