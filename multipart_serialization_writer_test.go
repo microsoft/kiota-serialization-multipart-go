@@ -897,3 +897,21 @@ func TestWriteObjectValueRollsBackOnMidBodySerializeError(t *testing.T) {
 	assert.NoError(t, contentErr)
 	assert.Empty(t, content)
 }
+
+func TestWriteObjectValueRollbackPreservesExistingBuffer(t *testing.T) {
+	serializer := NewMultipartSerializationWriter()
+	defer serializer.Close()
+
+	assert.NoError(t, serializer.WriteByteArrayValue("", []byte("existing-prefix-")))
+
+	body := abstractions.NewMultipartBody()
+	assert.NoError(t, body.AddOrReplacePart("first", "text/plain", "hello"))
+	assert.NoError(t, body.AddOrReplacePart("second", "application/json", internal.NewTestEntity()))
+
+	err := serializer.WriteObjectValue("body", body)
+	assert.Error(t, err)
+
+	content, contentErr := serializer.GetSerializedContent()
+	assert.NoError(t, contentErr)
+	assert.Equal(t, []byte("existing-prefix-"), content)
+}
