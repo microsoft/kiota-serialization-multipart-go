@@ -430,7 +430,7 @@ func (w *MultipartSerializationWriter) WriteAnyValue(key string, value interface
 	if w == nil {
 		return errors.New("writer cannot be nil")
 	}
-	if value == nil {
+	if isNil(value) {
 		return nil
 	}
 	return errors.New("serialization of any value is not supported with MultipartSerializationWriter")
